@@ -1,0 +1,2645 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="paper">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DIY Raspberry Pi Home NAS — Technical Field Manual (OpenMediaVault 8)</title>
+
+  <!-- Google Fonts: Space Grotesk, Instrument Serif, IBM Plex Sans, IBM Plex Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ==========================================================================
+       1. DESIGN TOKENS — ARCHIVAL DRAFTING PAPER (DEFAULT) & DARKROOM MODE
+       ========================================================================== */
+    :root,
+    [data-theme="paper"] {
+      --bg-paper: #F3EFE6;
+      --bg-surface: #EAE4D7;
+      --bg-elevated: #FAF7F0;
+      --ink-primary: #141413;
+      --ink-muted: #4A4843;
+      --rule-strong: #141413;
+      --rule-subtle: #C8C1B2;
+      --accent-signal: #D9411E;
+      --accent-signal-ink: #FAF7F0;
+      --accent-verify: #1F5E3B;
+      --accent-verify-bg: rgba(31, 94, 59, 0.08);
+      --term-bg: #181816;
+      --term-ink: #EAE4D7;
+      --term-prompt: #E09F3E;
+      --dot-color: rgba(20, 20, 19, 0.22);
+      --node-fill: #FAF7F0;
+      --node-stroke: #141413;
+      --node-ink: #141413;
+      --trace-color: #141413;
+    }
+
+    [data-theme="darkroom"] {
+      --bg-paper: #141412;
+      --bg-surface: #1C1B18;
+      --bg-elevated: #22211D;
+      --ink-primary: #EAE4D7;
+      --ink-muted: #A49E91;
+      --rule-strong: #4A4841;
+      --rule-subtle: #2E2D29;
+      --accent-signal: #E58E26;
+      --accent-signal-ink: #141412;
+      --accent-verify: #4D9E6E;
+      --accent-verify-bg: rgba(77, 158, 110, 0.12);
+      --term-bg: #0C0C0B;
+      --term-ink: #EAE4D7;
+      --term-prompt: #E58E26;
+      --dot-color: rgba(234, 228, 215, 0.18);
+      --node-fill: #1C1B18;
+      --node-stroke: #5A574F;
+      --node-ink: #EAE4D7;
+      --trace-color: #8A8478;
+    }
+
+    /* ==========================================================================
+       2. BASE RESET & TYPOGRAPHY
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background-color: var(--bg-paper);
+      color: var(--ink-primary);
+      font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 16px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      background-color: var(--bg-paper);
+      color: var(--ink-primary);
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, h4 {
+      font-family: 'Space Grotesk', sans-serif;
+      letter-spacing: -0.03em;
+      line-height: 1.12;
+      font-weight: 700;
+      color: var(--ink-primary);
+    }
+
+    .serif-italic {
+      font-family: 'Instrument Serif', Georgia, serif;
+      font-style: italic;
+      font-weight: 400;
+      letter-spacing: 0;
+    }
+
+    .mono {
+      font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    code.inline-code {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.86em;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--rule-subtle);
+      padding: 0.1rem 0.35rem;
+      border-radius: 2px;
+      color: var(--ink-primary);
+    }
+
+    /* ==========================================================================
+       3. STRUCTURAL SWISS GRID CONTAINER & TOP BAR
+       ========================================================================== */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background-color: var(--bg-paper);
+      border-bottom: 1px solid var(--rule-strong);
+    }
+
+    .topbar-inner {
+      max-width: 1320px;
+      margin: 0 auto;
+      display: flex;
+      align-items: stretch;
+      justify-content: space-between;
+      min-height: 52px;
+    }
+
+    .doc-id {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0 1.25rem;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      border-right: 1px solid var(--rule-strong);
+      white-space: nowrap;
+    }
+
+    .doc-id-dot {
+      width: 8px;
+      height: 8px;
+      background-color: var(--accent-signal);
+      display: inline-block;
+    }
+
+    .top-nav {
+      display: flex;
+      align-items: stretch;
+      flex: 1;
+      overflow-x: auto;
+    }
+
+    .top-nav a {
+      display: flex;
+      align-items: center;
+      padding: 0 0.9rem;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      color: var(--ink-muted);
+      border-right: 1px solid var(--rule-subtle);
+      white-space: nowrap;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .top-nav a:hover,
+    .top-nav a.active {
+      background-color: var(--bg-surface);
+      color: var(--ink-primary);
+    }
+
+    .topbar-controls {
+      display: flex;
+      align-items: stretch;
+    }
+
+    .progress-readout {
+      display: flex;
+      align-items: center;
+      padding: 0 1rem;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.75rem;
+      font-weight: 700;
+      border-left: 1px solid var(--rule-strong);
+      color: var(--accent-signal);
+      white-space: nowrap;
+    }
+
+    .theme-btn,
+    .mobile-toggle-btn {
+      appearance: none;
+      background: var(--bg-surface);
+      color: var(--ink-primary);
+      border: none;
+      border-left: 1px solid var(--rule-strong);
+      padding: 0 1rem;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .theme-btn:hover,
+    .mobile-toggle-btn:hover {
+      background-color: var(--ink-primary);
+      color: var(--bg-paper);
+    }
+
+    .mobile-toggle-btn {
+      display: none;
+    }
+
+    /* Thin vermilion progress hairline along bottom edge of topbar */
+    .progress-hairline-track {
+      width: 100%;
+      height: 3px;
+      background-color: var(--rule-subtle);
+    }
+
+    .progress-hairline-fill {
+      height: 100%;
+      width: 0%;
+      background-color: var(--accent-signal);
+      transition: width 0.25s ease;
+    }
+
+    /* Mobile Dropdown Nav */
+    .mobile-nav-drawer {
+      display: none;
+      background-color: var(--bg-paper);
+      border-bottom: 1px solid var(--rule-strong);
+    }
+
+    .mobile-nav-drawer.open {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+    }
+
+    .mobile-nav-drawer a {
+      padding: 0.85rem 1.1rem;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.75rem;
+      font-weight: 600;
+      border-right: 1px solid var(--rule-subtle);
+      border-bottom: 1px solid var(--rule-subtle);
+    }
+
+    .mobile-nav-drawer a:hover {
+      background-color: var(--bg-surface);
+    }
+
+    /* Main Sheet Frame */
+    .sheet {
+      max-width: 1320px;
+      margin: 0 auto;
+      border-left: 1px solid var(--rule-strong);
+      border-right: 1px solid var(--rule-strong);
+      background-color: var(--bg-paper);
+    }
+
+    .section-block {
+      border-bottom: 1px solid var(--rule-strong);
+      scroll-margin-top: 56px;
+    }
+
+    .section-header {
+      display: grid;
+      grid-template-columns: 110px 1fr;
+      border-bottom: 1px solid var(--rule-strong);
+      background-color: var(--bg-surface);
+    }
+
+    .section-num {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 1.5rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-right: 1px solid var(--rule-strong);
+      color: var(--accent-signal);
+      padding: 1.1rem 0.5rem;
+    }
+
+    .section-title-wrap {
+      padding: 1.1rem 1.5rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.5rem 1.5rem;
+    }
+
+    .section-title-wrap h2 {
+      font-size: clamp(1.35rem, 2.2vw, 1.85rem);
+      text-transform: uppercase;
+    }
+
+    .section-kicker {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.74rem;
+      color: var(--ink-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .pad {
+      padding: 1.75rem 1.5rem;
+    }
+
+    /* ==========================================================================
+       4. BUTTONS, CALLOUTS, TERMINALS & TABS
+       ========================================================================== */
+    .btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      padding: 0.65rem 1.1rem;
+      border: 1px solid var(--rule-strong);
+      border-radius: 2px;
+      background-color: var(--bg-elevated);
+      color: var(--ink-primary);
+      cursor: pointer;
+      box-shadow: 3px 3px 0 var(--rule-strong);
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease;
+    }
+
+    .btn:hover {
+      transform: translate(-1px, -1px);
+      box-shadow: 4px 4px 0 var(--rule-strong);
+    }
+
+    .btn:active {
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0 var(--rule-strong);
+    }
+
+    .btn-signal {
+      background-color: var(--accent-signal);
+      color: var(--accent-signal-ink);
+      border-color: var(--rule-strong);
+    }
+
+    /* Hazard-stripe caution callout */
+    .hazard-box {
+      position: relative;
+      border: 1px solid var(--rule-strong);
+      background-color: var(--bg-elevated);
+      padding: 1rem 1.2rem 1rem 1.6rem;
+      margin: 1rem 0;
+    }
+
+    .hazard-box::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 10px;
+      border-right: 1px solid var(--rule-strong);
+      background-image: repeating-linear-gradient(
+        45deg,
+        var(--accent-signal),
+        var(--accent-signal) 4px,
+        transparent 4px,
+        transparent 8px
+      );
+    }
+
+    .hazard-title {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--accent-signal);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.35rem;
+    }
+
+    /* Verify Checkpoint */
+    .verify-box {
+      border: 1px solid var(--accent-verify);
+      background-color: var(--accent-verify-bg);
+      padding: 0.85rem 1rem;
+      margin-top: 1rem;
+      font-size: 0.9rem;
+    }
+
+    .verify-label {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--accent-verify);
+      letter-spacing: 0.04em;
+      margin-right: 0.4rem;
+    }
+
+    /* Terminal Code Block */
+    .terminal {
+      background-color: var(--term-bg);
+      color: var(--term-ink);
+      border: 1px solid var(--rule-strong);
+      margin: 0.85rem 0;
+      position: relative;
+    }
+
+    .terminal-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.4rem 0.75rem;
+      border-bottom: 1px solid #2E2D29;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.7rem;
+      color: #A49E91;
+    }
+
+    .copy-btn {
+      appearance: none;
+      background: transparent;
+      color: var(--term-prompt);
+      border: 1px solid #4A4841;
+      padding: 0.2rem 0.55rem;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.68rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .copy-btn:hover {
+      background-color: var(--term-prompt);
+      color: #141413;
+      border-color: var(--term-prompt);
+    }
+
+    .terminal pre {
+      padding: 0.9rem 1rem;
+      overflow-x: auto;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.84rem;
+      line-height: 1.55;
+      white-space: pre;
+    }
+
+    .terminal .prompt {
+      color: var(--term-prompt);
+      user-select: none;
+    }
+
+    /* Segmented Tabs */
+    .seg-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      border: 1px solid var(--rule-strong);
+      background-color: var(--bg-surface);
+      margin-top: 1rem;
+    }
+
+    .seg-tab-btn {
+      flex: 1 1 auto;
+      appearance: none;
+      background: transparent;
+      border: none;
+      border-right: 1px solid var(--rule-strong);
+      padding: 0.7rem 0.9rem;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      cursor: pointer;
+      text-align: center;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .seg-tab-btn:last-child {
+      border-right: none;
+    }
+
+    .seg-tab-btn.active {
+      background-color: var(--ink-primary);
+      color: var(--bg-paper);
+    }
+
+    .seg-tab-panel {
+      border: 1px solid var(--rule-strong);
+      border-top: none;
+      background-color: var(--bg-elevated);
+      padding: 1.15rem 1.25rem;
+    }
+
+    .seg-tab-panel.hidden {
+      display: none;
+    }
+
+    /* ==========================================================================
+       5. ASYMMETRIC DATASHEET HERO
+       ========================================================================== */
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 0.95fr;
+    }
+
+    .hero-left {
+      padding: 2.5rem 2rem;
+      border-right: 1px solid var(--rule-strong);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 1.75rem;
+    }
+
+    .hero-eyebrow {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--accent-signal);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 0.75rem;
+    }
+
+    .hero-left h1 {
+      font-size: clamp(2.1rem, 4vw, 3.4rem);
+      text-transform: uppercase;
+      margin-bottom: 0.6rem;
+    }
+
+    .hero-subtitle {
+      font-family: 'Instrument Serif', Georgia, serif;
+      font-style: italic;
+      font-size: clamp(1.35rem, 2.2vw, 1.8rem);
+      color: var(--ink-muted);
+      margin-bottom: 1.25rem;
+    }
+
+    .hero-abstract {
+      font-size: 1rem;
+      color: var(--ink-primary);
+      max-width: 60ch;
+      line-height: 1.65;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.9rem;
+      padding-top: 0.5rem;
+    }
+
+    .hero-right {
+      background-color: var(--bg-surface);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .spec-header {
+      padding: 0.85rem 1.25rem;
+      border-bottom: 1px solid var(--rule-strong);
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .spec-table {
+      width: 100%;
+      border-collapse: collapse;
+      flex: 1;
+    }
+
+    .spec-table tr {
+      border-bottom: 1px solid var(--rule-subtle);
+    }
+
+    .spec-table tr:last-child {
+      border-bottom: none;
+    }
+
+    .spec-table th {
+      text-align: left;
+      padding: 0.8rem 1.25rem;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--ink-muted);
+      width: 36%;
+      border-right: 1px solid var(--rule-subtle);
+      text-transform: uppercase;
+      vertical-align: top;
+    }
+
+    .spec-table td {
+      padding: 0.8rem 1.25rem;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--ink-primary);
+      vertical-align: top;
+    }
+
+    /* ==========================================================================
+       6. SECTION 01: LEDGER COMPARISON & 3-2-1 BACKUP RULE
+       ========================================================================== */
+    .data-table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--rule-strong);
+    }
+
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+      background-color: var(--bg-elevated);
+    }
+
+    .data-table thead th {
+      background-color: var(--bg-surface);
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      text-align: left;
+      padding: 0.85rem 1rem;
+      border-bottom: 1px solid var(--rule-strong);
+      border-right: 1px solid var(--rule-subtle);
+    }
+
+    .data-table thead th:last-child,
+    .data-table tbody td:last-child {
+      border-right: none;
+    }
+
+    .data-table tbody td {
+      padding: 0.85rem 1rem;
+      border-bottom: 1px solid var(--rule-subtle);
+      border-right: 1px solid var(--rule-subtle);
+      vertical-align: top;
+    }
+
+    .data-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    .col-highlight {
+      font-weight: 600;
+      color: var(--ink-primary);
+    }
+
+    .tag-stamp {
+      display: inline-block;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 0.15rem 0.45rem;
+      border: 1px solid var(--rule-strong);
+      text-transform: uppercase;
+    }
+
+    .tag-stamp.signal {
+      border-color: var(--accent-signal);
+      color: var(--accent-signal);
+    }
+
+    .tag-stamp.verify {
+      border-color: var(--accent-verify);
+      color: var(--accent-verify);
+    }
+
+    /* 3-2-1 Backup Rule Grid */
+    .rule-321 {
+      margin-top: 1.75rem;
+      border: 1px solid var(--rule-strong);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background-color: var(--bg-elevated);
+    }
+
+    .rule-321-col {
+      padding: 1.4rem 1.25rem;
+      border-right: 1px solid var(--rule-strong);
+    }
+
+    .rule-321-col:last-child {
+      border-right: none;
+    }
+
+    .rule-321-num {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 3rem;
+      font-weight: 700;
+      line-height: 1;
+      color: var(--accent-signal);
+      margin-bottom: 0.5rem;
+    }
+
+    .rule-321-col h3 {
+      font-size: 1.05rem;
+      text-transform: uppercase;
+      margin-bottom: 0.45rem;
+    }
+
+    .rule-321-col p {
+      font-size: 0.88rem;
+      color: var(--ink-muted);
+    }
+
+    /* ==========================================================================
+       7. SECTION 02: INTERACTIVE COST ESTIMATOR
+       ========================================================================== */
+    .calc-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      border: 1px solid var(--rule-strong);
+      background-color: var(--bg-elevated);
+    }
+
+    .calc-controls {
+      padding: 1.5rem;
+      border-right: 1px solid var(--rule-strong);
+      display: flex;
+      flex-direction: column;
+      gap: 1.4rem;
+    }
+
+    .calc-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 0.5rem;
+    }
+
+    .cap-group {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border: 1px solid var(--rule-strong);
+    }
+
+    .cap-btn {
+      appearance: none;
+      background-color: var(--bg-surface);
+      color: var(--ink-primary);
+      border: none;
+      border-right: 1px solid var(--rule-strong);
+      padding: 0.75rem 0.5rem;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .cap-btn:last-child {
+      border-right: none;
+    }
+
+    .cap-btn.active {
+      background-color: var(--accent-signal);
+      color: var(--accent-signal-ink);
+    }
+
+    .range-input {
+      width: 100%;
+      accent-color: var(--accent-signal);
+      cursor: pointer;
+      height: 6px;
+    }
+
+    .num-input-wrap {
+      display: flex;
+      align-items: center;
+      border: 1px solid var(--rule-strong);
+      background-color: var(--bg-paper);
+    }
+
+    .num-prefix {
+      padding: 0.6rem 0.8rem;
+      font-family: 'IBM Plex Mono', monospace;
+      font-weight: 700;
+      border-right: 1px solid var(--rule-subtle);
+      color: var(--ink-muted);
+    }
+
+    .num-input {
+      width: 100%;
+      border: none;
+      background: transparent;
+      padding: 0.6rem 0.8rem;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--ink-primary);
+      outline: none;
+    }
+
+    .calc-outputs {
+      padding: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 1.5rem;
+    }
+
+    .readout-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      border: 1px solid var(--rule-strong);
+    }
+
+    .readout-cell {
+      padding: 1rem;
+      border-right: 1px solid var(--rule-subtle);
+      border-bottom: 1px solid var(--rule-subtle);
+    }
+
+    .readout-cell:nth-child(2n) {
+      border-right: none;
+    }
+
+    .readout-cell:nth-last-child(-n+2) {
+      border-bottom: none;
+    }
+
+    .readout-key {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      margin-bottom: 0.3rem;
+    }
+
+    .readout-val {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 1.65rem;
+      font-weight: 700;
+      line-height: 1.1;
+    }
+
+    .readout-val.signal { color: var(--accent-signal); }
+    .readout-val.verify { color: var(--accent-verify); }
+
+    .bar-chart {
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+
+    .bar-row-head {
+      display: flex;
+      justify-content: space-between;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.74rem;
+      font-weight: 600;
+      margin-bottom: 0.3rem;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 16px;
+      border: 1px solid var(--rule-strong);
+      background-color: var(--bg-paper);
+    }
+
+    .bar-fill {
+      height: 100%;
+      transition: width 0.25s ease;
+    }
+
+    .bar-fill.cloud { background-color: var(--ink-primary); }
+    .bar-fill.diy { background-color: var(--accent-signal); }
+
+    /* ==========================================================================
+       8. SECTION 03: HARDWARE CHECKLIST
+       ========================================================================== */
+    .hw-checklist {
+      margin-top: 1.5rem;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      border: 1px solid var(--rule-strong);
+      background-color: var(--bg-elevated);
+    }
+
+    .hw-item {
+      padding: 1.1rem 1.2rem;
+      border-right: 1px solid var(--rule-subtle);
+      border-bottom: 1px solid var(--rule-subtle);
+    }
+
+    .hw-item-code {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--accent-signal);
+      margin-bottom: 0.25rem;
+    }
+
+    .hw-item h4 {
+      font-size: 0.95rem;
+      margin-bottom: 0.3rem;
+    }
+
+    .hw-item p {
+      font-size: 0.84rem;
+      color: var(--ink-muted);
+    }
+
+    /* ==========================================================================
+       9. SECTION 04: INTERACTIVE SCHEMATIC FLOWCHART
+       ========================================================================== */
+    .schematic-layout {
+      display: grid;
+      grid-template-columns: 1.6fr 0.9fr;
+      border: 1px solid var(--rule-strong);
+    }
+
+    .schematic-viewport {
+      padding: 1.5rem;
+      border-right: 1px solid var(--rule-strong);
+      background-color: var(--bg-elevated);
+      background-image: radial-gradient(var(--dot-color) 1px, transparent 1px);
+      background-size: 16px 16px;
+      overflow-x: auto;
+    }
+
+    .schematic-svg {
+      width: 100%;
+      min-width: 560px;
+      height: auto;
+      display: block;
+    }
+
+    .sch-node {
+      cursor: pointer;
+    }
+
+    .sch-node rect {
+      fill: var(--node-fill);
+      stroke: var(--node-stroke);
+      stroke-width: 1.5;
+      transition: fill 0.15s ease, stroke 0.15s ease;
+    }
+
+    .sch-node text {
+      fill: var(--node-ink);
+      font-family: 'IBM Plex Mono', monospace;
+      transition: fill 0.15s ease;
+    }
+
+    .sch-node:hover rect {
+      stroke: var(--accent-signal);
+      stroke-width: 2;
+    }
+
+    .sch-node.selected rect {
+      fill: var(--accent-signal);
+      stroke: var(--rule-strong);
+      stroke-width: 2;
+    }
+
+    .sch-node.selected text {
+      fill: var(--accent-signal-ink);
+    }
+
+    .inspector-panel {
+      background-color: var(--bg-surface);
+      padding: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 1.25rem;
+    }
+
+    .inspector-meta {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--accent-signal);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 0.4rem;
+    }
+
+    .inspector-panel h3 {
+      font-size: 1.3rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .inspector-field {
+      border-top: 1px solid var(--rule-subtle);
+      padding-top: 0.75rem;
+      margin-top: 0.75rem;
+    }
+
+    .inspector-field-label {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: var(--ink-muted);
+      text-transform: uppercase;
+      margin-bottom: 0.25rem;
+    }
+
+    .inspector-field p {
+      font-size: 0.88rem;
+      color: var(--ink-primary);
+    }
+
+    /* ==========================================================================
+       10. SECTION 05: 10-STEP INTERACTIVE MANUAL
+       ========================================================================== */
+    .manual-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 1rem 1.5rem;
+      border-bottom: 1px solid var(--rule-strong);
+      background-color: var(--bg-elevated);
+    }
+
+    .step-row {
+      display: grid;
+      grid-template-columns: 220px 1fr;
+      border-bottom: 1px solid var(--rule-strong);
+      scroll-margin-top: 56px;
+    }
+
+    .step-row:last-child {
+      border-bottom: none;
+    }
+
+    .step-rail {
+      padding: 1.5rem;
+      border-right: 1px solid var(--rule-strong);
+      background-color: var(--bg-surface);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .step-row.completed .step-rail {
+      background-color: var(--accent-verify-bg);
+    }
+
+    .step-index {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: var(--ink-primary);
+    }
+
+    .step-row.completed .step-index {
+      color: var(--accent-verify);
+    }
+
+    .step-time {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--ink-muted);
+      text-transform: uppercase;
+    }
+
+    /* Tactile Square Checkbox */
+    .step-check-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.6rem;
+      cursor: pointer;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      user-select: none;
+    }
+
+    .step-checkbox {
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border: 2px solid var(--rule-strong);
+      background-color: var(--bg-paper);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .step-checkbox:checked {
+      background-color: var(--accent-verify);
+      border-color: var(--accent-verify);
+    }
+
+    .step-checkbox:checked::after {
+      content: "✓";
+      color: #FAF7F0;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.9rem;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .step-body {
+      padding: 1.5rem 1.75rem;
+      background-color: var(--bg-paper);
+    }
+
+    .step-body h3 {
+      font-size: 1.3rem;
+      margin-bottom: 0.65rem;
+    }
+
+    .step-body p {
+      margin-bottom: 0.75rem;
+      font-size: 0.95rem;
+    }
+
+    .step-list {
+      margin: 0.5rem 0 0.9rem 1.25rem;
+      font-size: 0.94rem;
+    }
+
+    .step-list li {
+      margin-bottom: 0.45rem;
+    }
+
+    /* ==========================================================================
+       11. SECTION 06: TROUBLESHOOTING ACCORDION
+       ========================================================================== */
+    .faq-list {
+      border: 1px solid var(--rule-strong);
+      background-color: var(--bg-elevated);
+    }
+
+    .faq-item {
+      border-bottom: 1px solid var(--rule-strong);
+    }
+
+    .faq-item:last-child {
+      border-bottom: none;
+    }
+
+    .faq-trigger {
+      width: 100%;
+      appearance: none;
+      background: transparent;
+      border: none;
+      padding: 1.15rem 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      text-align: left;
+      cursor: pointer;
+      color: var(--ink-primary);
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 1.02rem;
+      font-weight: 700;
+    }
+
+    .faq-trigger:hover {
+      background-color: var(--bg-surface);
+    }
+
+    .faq-indicator {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--accent-signal);
+      flex-shrink: 0;
+    }
+
+    .faq-answer {
+      display: none;
+      padding: 0 1.25rem 1.25rem 1.25rem;
+      font-size: 0.93rem;
+      color: var(--ink-muted);
+      border-top: 1px dashed var(--rule-subtle);
+      padding-top: 1rem;
+    }
+
+    .faq-item.open .faq-answer {
+      display: block;
+    }
+
+    /* ==========================================================================
+       12. COLOPHON FOOTER
+       ========================================================================== */
+    .colophon {
+      padding: 2rem 1.5rem;
+      background-color: var(--bg-surface);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.25rem;
+    }
+
+    .colophon-author {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      margin-bottom: 0.35rem;
+    }
+
+    .colophon-note {
+      font-size: 0.84rem;
+      color: var(--ink-muted);
+      max-width: 68ch;
+    }
+
+    /* ==========================================================================
+       13. RESPONSIVE BREAKPOINTS
+       ========================================================================== */
+    @media (max-width: 980px) {
+      .hero-grid,
+      .calc-grid,
+      .schematic-layout {
+        grid-template-columns: 1fr;
+      }
+      .hero-left {
+        border-right: none;
+        border-bottom: 1px solid var(--rule-strong);
+      }
+      .calc-controls {
+        border-right: none;
+        border-bottom: 1px solid var(--rule-strong);
+      }
+      .schematic-viewport {
+        border-right: none;
+        border-bottom: 1px solid var(--rule-strong);
+      }
+      .rule-321 {
+        grid-template-columns: 1fr;
+      }
+      .rule-321-col {
+        border-right: none;
+        border-bottom: 1px solid var(--rule-strong);
+      }
+      .rule-321-col:last-child {
+        border-bottom: none;
+      }
+      .step-row {
+        grid-template-columns: 1fr;
+      }
+      .step-rail {
+        border-right: none;
+        border-bottom: 1px solid var(--rule-subtle);
+        flex-direction: row;
+        align-items: center;
+        flex-wrap: wrap;
+        padding: 1rem 1.25rem;
+      }
+    }
+
+    @media (max-width: 780px) {
+      .top-nav {
+        display: none;
+      }
+      .mobile-toggle-btn {
+        display: flex;
+        align-items: center;
+      }
+      .section-header {
+        grid-template-columns: 72px 1fr;
+      }
+      .section-num {
+        font-size: 1.2rem;
+      }
+      .pad, .step-body {
+        padding: 1.25rem 1rem;
+      }
+      .hero-left {
+        padding: 1.75rem 1.25rem;
+      }
+      .readout-grid {
+        grid-template-columns: 1fr;
+      }
+      .readout-cell {
+        border-right: none;
+      }
+      .readout-cell:nth-last-child(2) {
+        border-bottom: 1px solid var(--rule-subtle);
+      }
+    }
+
+    /* ==========================================================================
+       14. PRINT STYLESHEET (CTRL+P TECHNICAL MANUAL)
+       ========================================================================== */
+    @media print {
+      .topbar, .mobile-nav-drawer, .copy-btn, .btn, .manual-toolbar button {
+        display: none !important;
+      }
+      html, body, .sheet {
+        background: #FFFFFF !important;
+        color: #000000 !important;
+        border: none !important;
+        font-size: 11pt;
+      }
+      .step-row, .section-block, .hazard-box, .faq-item {
+        break-inside: avoid;
+      }
+      .faq-answer {
+        display: block !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ========================================================================
+       STICKY ARCHITECTURAL TOP BAR
+       ======================================================================== -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#top" class="doc-id">
+        <span class="doc-id-dot" aria-hidden="true"></span>
+        <span>DOC // PI-NAS-OMV8</span>
+      </a>
+
+      <nav class="top-nav" aria-label="Manual sections">
+        <a href="#sec-01">01 OVERVIEW</a>
+        <a href="#sec-02">02 COST</a>
+        <a href="#sec-03">03 HARDWARE</a>
+        <a href="#sec-04">04 FLOWCHART</a>
+        <a href="#sec-05">05 MANUAL</a>
+        <a href="#sec-06">06 FAQ</a>
+      </nav>
+
+      <div class="topbar-controls">
+        <div class="progress-readout" id="top-progress-readout">00/10 DONE</div>
+        <button type="button" class="theme-btn" id="theme-toggle" aria-label="Toggle Paper and Darkroom themes">[ PAPER / DARKROOM ]</button>
+        <button type="button" class="mobile-toggle-btn" id="mobile-menu-btn" aria-label="Toggle navigation menu">[ MENU ]</button>
+      </div>
+    </div>
+    <div class="progress-hairline-track">
+      <div class="progress-hairline-fill" id="top-progress-fill"></div>
+    </div>
+    <nav class="mobile-nav-drawer" id="mobile-nav" aria-label="Mobile sections">
+      <a href="#sec-01">01 OVERVIEW</a>
+      <a href="#sec-02">02 COST</a>
+      <a href="#sec-03">03 HARDWARE</a>
+      <a href="#sec-04">04 FLOWCHART</a>
+      <a href="#sec-05">05 MANUAL</a>
+      <a href="#sec-06">06 FAQ</a>
+    </nav>
+  </header>
+
+  <!-- ========================================================================
+       MAIN TECHNICAL SHEET
+       ======================================================================== -->
+  <main class="sheet" id="top">
+
+    <!-- ASYMMETRIC DATASHEET HERO -->
+    <section class="section-block hero-grid">
+      <div class="hero-left">
+        <div>
+          <p class="hero-eyebrow">TECHNICAL FIELD MANUAL // REV 8.0</p>
+          <h1>DIY Raspberry Pi Home NAS</h1>
+          <p class="hero-subtitle">OpenMediaVault 8 Field Manual for Local Network Storage</p>
+          <p class="hero-abstract">
+            A hardware-agnostic, privacy-first reference manual for converting any 64-bit Raspberry Pi and any USB storage device into a dedicated Network Attached Storage (NAS) appliance. Engineered for zero recurring subscriptions, full local LAN speed, and safe headless operation over Wi-Fi or Ethernet.
+          </p>
+        </div>
+        <div class="hero-actions">
+          <a href="#sec-05" class="btn btn-signal">[&rarr;] BEGIN 10-STEP MANUAL</a>
+          <a href="#sec-04" class="btn">[&equiv;] INSPECT SCHEMATIC</a>
+        </div>
+      </div>
+
+      <aside class="hero-right" aria-label="System specification block">
+        <div class="spec-header">
+          <span>SPECIFICATION BLOCK</span>
+          <span>STD // SMB-3</span>
+        </div>
+        <table class="spec-table">
+          <tbody>
+            <tr>
+              <th scope="row">AUTHOR</th>
+              <td>Parag R Hegde</td>
+            </tr>
+            <tr>
+              <th scope="row">TARGET OS</th>
+              <td>Raspberry Pi OS Lite (64-bit)</td>
+            </tr>
+            <tr>
+              <th scope="row">NAS ENGINE</th>
+              <td>OpenMediaVault 8</td>
+            </tr>
+            <tr>
+              <th scope="row">HARDWARE</th>
+              <td>Any 64-bit Raspberry Pi</td>
+            </tr>
+            <tr>
+              <th scope="row">STORAGE</th>
+              <td>Any USB Drive (EXT4 / NTFS / exFAT)</td>
+            </tr>
+            <tr>
+              <th scope="row">PROTOCOL</th>
+              <td>SMB / CIFS (Win, macOS, Linux, Mobile)</td>
+            </tr>
+          </tbody>
+        </table>
+      </aside>
+    </section>
+
+    <!-- ======================================================================
+         SECTION 01 — WHY BUILD A LOCAL NAS & ADVANTAGES OVER GOOGLE DRIVE
+         ====================================================================== -->
+    <section id="sec-01" class="section-block">
+      <div class="section-header">
+        <div class="section-num">01</div>
+        <div class="section-title-wrap">
+          <h2>Local NAS vs. Cloud Storage</h2>
+          <span class="section-kicker">Architecture &amp; Engineering Trade-offs</span>
+        </div>
+      </div>
+
+      <div class="pad">
+        <p style="margin-bottom: 1.25rem; max-width: 78ch;">
+          Consumer cloud platforms like Google Drive, iCloud+, and OneDrive rent you remote disk space in exchange for perpetual monthly fees and internet dependency. A local Raspberry Pi NAS keeps your data physically inside your home network. Below is an honest engineering comparison.
+        </p>
+
+        <div class="data-table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col" style="width: 22%;">Criterion</th>
+                <th scope="col" style="width: 39%;">DIY Raspberry Pi Home NAS</th>
+                <th scope="col" style="width: 39%;">Google Drive / Consumer Cloud</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="mono"><strong>RECURRING COST</strong></td>
+                <td class="col-highlight">One-time hardware purchase + ~$5–$8/yr electricity. Zero monthly subscriptions.</td>
+                <td>Perpetual monthly or annual subscription that scales up with every terabyte.</td>
+              </tr>
+              <tr>
+                <td class="mono"><strong>PRIVACY &amp; OWNERSHIP</strong></td>
+                <td class="col-highlight">100% physical ownership. No automated content scanning, AI training, or sudden account lockouts.</td>
+                <td>Files reside on third-party servers governed by corporate Terms of Service.</td>
+              </tr>
+              <tr>
+                <td class="mono"><strong>LAN TRANSFER SPEED</strong></td>
+                <td class="col-highlight">Runs at local Wi-Fi or Gigabit Ethernet speeds—unaffected by slow ISP upload caps.</td>
+                <td>Bottlenecked by your residential internet upload bandwidth.</td>
+              </tr>
+              <tr>
+                <td class="mono"><strong>STORAGE SCALING</strong></td>
+                <td class="col-highlight">Plug in any larger USB SSD or external HDD whenever you need more capacity.</td>
+                <td>Instant expansion, but permanently locks you into a higher billing tier.</td>
+              </tr>
+              <tr>
+                <td class="mono"><strong>OFFLINE ACCESS</strong></td>
+                <td class="col-highlight">Operates fully on your local router even when your ISP internet connection goes down.</td>
+                <td>Requires an active internet connection to sync or fetch uncached files.</td>
+              </tr>
+              <tr>
+                <td class="mono"><strong>FILE FREEDOM</strong></td>
+                <td class="col-highlight">No arbitrary file-size limits, video re-compression, or proprietary photo formats.</td>
+                <td>Subject to upload quotas, media compression tiers, and daily transfer caps.</td>
+              </tr>
+              <tr>
+                <td class="mono"><strong>REMOTE ACCESS</strong></td>
+                <td>Local-only by default. Add a zero-config VPN (<strong>Tailscale</strong> or <strong>WireGuard</strong>) later for encrypted away-from-home access.</td>
+                <td class="col-highlight">Global access from any browser or mobile device works out of the box.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- 3-2-1 Backup Rule -->
+        <div class="rule-321" aria-label="The 3-2-1 Backup Rule">
+          <div class="rule-321-col">
+            <div class="rule-321-num">03</div>
+            <h3>Total Copies of Data</h3>
+            <p>Maintain one primary working copy on your computer or phone plus two independent backups. A single-drive NAS is convenient network storage, not a complete backup by itself.</p>
+          </div>
+          <div class="rule-321-col">
+            <div class="rule-321-num">02</div>
+            <h3>Different Media Types</h3>
+            <p>Store copies across at least two distinct physical devices (for example, your laptop's internal SSD and your Raspberry Pi's external USB drive) to survive single-drive hardware failure.</p>
+          </div>
+          <div class="rule-321-col">
+            <div class="rule-321-num">01</div>
+            <h3>Off-Site Copy</h3>
+            <p>Keep one encrypted copy outside your physical home (an encrypted cloud bucket or a drive stored at a relative's house) to protect irreplaceable files against fire, flood, or theft.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         SECTION 02 — INTERACTIVE STORAGE COST ESTIMATOR
+         ====================================================================== -->
+    <section id="sec-02" class="section-block">
+      <div class="section-header">
+        <div class="section-num">02</div>
+        <div class="section-title-wrap">
+          <h2>Storage Cost Estimator</h2>
+          <span class="section-kicker">DIY NAS vs. Google One / Consumer Cloud</span>
+        </div>
+      </div>
+
+      <div class="pad">
+        <div class="calc-grid">
+          <div class="calc-controls">
+            <div>
+              <div class="calc-label">
+                <span>TARGET CAPACITY</span>
+                <span id="calc-cloud-rate" class="mono">CLOUD: ~$10 / MO</span>
+              </div>
+              <div class="cap-group" role="group" aria-label="Select storage capacity">
+                <button type="button" class="cap-btn active" data-cap="2">2 TB</button>
+                <button type="button" class="cap-btn" data-cap="5">5 TB</button>
+                <button type="button" class="cap-btn" data-cap="10">10 TB</button>
+              </div>
+            </div>
+
+            <div>
+              <div class="calc-label">
+                <label for="years-slider">OWNERSHIP HORIZON</label>
+                <span id="years-display" style="color: var(--accent-signal);">5 YEARS</span>
+              </div>
+              <input id="years-slider" class="range-input" type="range" min="1" max="10" value="5" />
+              <div class="mono" style="display:flex; justify-content:space-between; font-size:0.7rem; color:var(--ink-muted); margin-top:0.25rem;">
+                <span>1 YR</span><span>5 YRS</span><span>10 YRS</span>
+              </div>
+            </div>
+
+            <div>
+              <div class="calc-label">
+                <label for="diy-cost-input">ONE-TIME DIY HARDWARE COST (USD)</label>
+                <span class="mono" style="color:var(--ink-muted);">EDITABLE</span>
+              </div>
+              <div class="num-input-wrap">
+                <span class="num-prefix">$</span>
+                <input id="diy-cost-input" class="num-input" type="number" min="20" max="2000" step="10" value="140" />
+              </div>
+              <p class="mono" style="font-size:0.7rem; color:var(--ink-muted); margin-top:0.4rem;">
+                Includes ~$6/yr estimated Raspberry Pi electricity draw.
+              </p>
+            </div>
+          </div>
+
+          <div class="calc-outputs">
+            <div class="readout-grid">
+              <div class="readout-cell">
+                <div class="readout-key">CUMULATIVE CLOUD COST</div>
+                <div class="readout-val" id="out-cloud">$600</div>
+              </div>
+              <div class="readout-cell">
+                <div class="readout-key">DIY NAS TOTAL (HW + PWR)</div>
+                <div class="readout-val signal" id="out-diy">$170</div>
+              </div>
+              <div class="readout-cell">
+                <div class="readout-key">NET SAVINGS</div>
+                <div class="readout-val verify" id="out-savings">$430</div>
+              </div>
+              <div class="readout-cell">
+                <div class="readout-key">BREAK-EVEN POINT</div>
+                <div class="readout-val" id="out-breakeven">MO 15</div>
+              </div>
+            </div>
+
+            <div class="bar-chart">
+              <div>
+                <div class="bar-row-head">
+                  <span>CLOUD SUBSCRIPTION</span>
+                  <span id="bar-cloud-label">$600</span>
+                </div>
+                <div class="bar-track">
+                  <div class="bar-fill cloud" id="bar-cloud" style="width:100%;"></div>
+                </div>
+              </div>
+              <div>
+                <div class="bar-row-head">
+                  <span>DIY RASPBERRY PI NAS</span>
+                  <span id="bar-diy-label">$170</span>
+                </div>
+                <div class="bar-track">
+                  <div class="bar-fill diy" id="bar-diy" style="width:28%;"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         SECTION 03 — RASPBERRY PI MODEL COMPATIBILITY & HARDWARE CHECKLIST
+         ====================================================================== -->
+    <section id="sec-03" class="section-block">
+      <div class="section-header">
+        <div class="section-num">03</div>
+        <div class="section-title-wrap">
+          <h2>Hardware Matrix &amp; Prerequisites</h2>
+          <span class="section-kicker">64-Bit Raspberry Pi Compatibility</span>
+        </div>
+      </div>
+
+      <div class="pad">
+        <div class="data-table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Model</th>
+                <th scope="col">Architecture</th>
+                <th scope="col">USB Bus</th>
+                <th scope="col">Network</th>
+                <th scope="col">Realistic LAN Speed</th>
+                <th scope="col">Power Spec</th>
+                <th scope="col">Verdict</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Pi Zero 2 W</strong></td>
+                <td class="mono">64-bit / 512 MB</td>
+                <td class="mono">1&times; Micro-USB 2.0</td>
+                <td>2.4 GHz Wi-Fi</td>
+                <td class="mono">4–8 MB/s</td>
+                <td class="mono">5V / 2.5A</td>
+                <td><span class="tag-stamp">LIGHT DOCS</span></td>
+              </tr>
+              <tr>
+                <td><strong>Pi 3B / 3B+</strong></td>
+                <td class="mono">64-bit / 1 GB</td>
+                <td class="mono">4&times; USB 2.0</td>
+                <td>Wi-Fi + 100/300M LAN</td>
+                <td class="mono">6–15 MB/s (Wi-Fi)<br/>~25 MB/s (LAN)</td>
+                <td class="mono">5V / 2.5A</td>
+                <td><span class="tag-stamp">SOLID ENTRY</span></td>
+              </tr>
+              <tr>
+                <td><strong>Pi 4 Model B</strong></td>
+                <td class="mono">64-bit / 2–8 GB</td>
+                <td class="mono">2&times; USB 3.0 + 2&times; 2.0</td>
+                <td>Dual-band + Gigabit</td>
+                <td class="mono">90–110 MB/s (LAN)</td>
+                <td class="mono">5V / 3.0A</td>
+                <td><span class="tag-stamp verify">SWEET SPOT</span></td>
+              </tr>
+              <tr>
+                <td><strong>Pi 5</strong></td>
+                <td class="mono">64-bit / 4–8 GB</td>
+                <td class="mono">2&times; USB 3.0 + PCIe</td>
+                <td>Dual-band + Gigabit</td>
+                <td class="mono">110+ MB/s (LAN)</td>
+                <td class="mono">5V / 5.0A</td>
+                <td><span class="tag-stamp signal">MAX SPEED</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="hw-checklist">
+          <div class="hw-item">
+            <div class="hw-item-code">REQ // 01</div>
+            <h4>64-Bit Raspberry Pi</h4>
+            <p>Zero 2 W, 3B/3B+, 4B, or 5. OpenMediaVault 8 requires a 64-bit (<code class="inline-code">aarch64</code>) OS.</p>
+          </div>
+          <div class="hw-item">
+            <div class="hw-item-code">REQ // 02</div>
+            <h4>16 GB+ microSD Card</h4>
+            <p>A1 or A2 rated card strictly for the OS and OMV 8. Never store NAS user data on the OS card.</p>
+          </div>
+          <div class="hw-item">
+            <div class="hw-item-code">REQ // 03</div>
+            <h4>Stable Power Supply</h4>
+            <p>Use an official or properly rated power adapter to prevent undervoltage brownouts.</p>
+          </div>
+          <div class="hw-item">
+            <div class="hw-item-code">REQ // 04</div>
+            <h4>Any USB Storage Drive</h4>
+            <p>USB flash drive, external SSD, or external HDD. Use a <strong>powered USB hub</strong> for mechanical HDDs.</p>
+          </div>
+          <div class="hw-item">
+            <div class="hw-item-code">REQ // 05</div>
+            <h4>Local Home Router</h4>
+            <p>Both your Raspberry Pi and client devices (PC/Mac/Phone) must join the same local LAN/Wi-Fi.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         SECTION 04 — INTERACTIVE SYSTEM ARCHITECTURE & SETUP FLOWCHART
+         ====================================================================== -->
+    <section id="sec-04" class="section-block">
+      <div class="section-header">
+        <div class="section-num">04</div>
+        <div class="section-title-wrap">
+          <h2>System Schematic &amp; Pipeline</h2>
+          <span class="section-kicker">Select any node to inspect stage parameters</span>
+        </div>
+      </div>
+
+      <div class="pad">
+        <div class="schematic-layout">
+          <!-- Drafting-dot SVG Schematic -->
+          <div class="schematic-viewport">
+            <svg class="schematic-svg" viewBox="0 0 760 440" role="img" aria-label="10-Stage Raspberry Pi NAS Setup Schematic">
+              <defs>
+                <marker id="sch-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--trace-color)" />
+                </marker>
+              </defs>
+
+              <!-- Orthogonal Schematic Traces -->
+              <g stroke="var(--trace-color)" stroke-width="1.5" fill="none" marker-end="url(#sch-arrow)">
+                <!-- Row 1: 01 -> 02 -> 03 -> 04 -> 05 -->
+                <line x1="138" y1="75" x2="160" y2="75" />
+                <line x1="286" y1="75" x2="308" y2="75" />
+                <line x1="434" y1="75" x2="456" y2="75" />
+                <line x1="582" y1="75" x2="604" y2="75" />
+                <!-- Turn down from 05 to 06 -->
+                <path d="M 672 115 L 672 185 L 672 248" />
+                <!-- Row 2 (right to left): 06 -> 07 -> 08 -> 09 -> 10 -->
+                <line x1="608" y1="290" x2="586" y2="290" />
+                <line x1="460" y1="290" x2="438" y2="290" />
+                <line x1="312" y1="290" x2="290" y2="290" />
+                <line x1="164" y1="290" x2="142" y2="290" />
+              </g>
+
+              <!-- Bus Labels -->
+              <text x="16" y="24" fill="var(--ink-muted)" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="700">PHASE A // OS PROVISIONING &amp; CORE ENGINE</text>
+              <text x="16" y="236" fill="var(--ink-muted)" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="700">PHASE B // STORAGE, SAMBA &amp; CLIENT MOUNT</text>
+              <text x="16" y="422" fill="var(--ink-muted)" font-family="IBM Plex Mono, monospace" font-size="10">SCHEMATIC REF: OMV8-PIPELINE-10 // CLICK ANY BLOCK TO INSPECT</text>
+
+              <!-- ROW 1 NODES -->
+              <g class="sch-node selected" data-stage="1" tabindex="0">
+                <rect x="16" y="38" width="122" height="74" rx="2" />
+                <text x="26" y="58" font-size="10" font-weight="700">01 // IMAGE</text>
+                <text x="26" y="76" font-size="11" font-weight="700">RPi Imager</text>
+                <text x="26" y="94" font-size="9.5">64-bit Lite</text>
+              </g>
+
+              <g class="sch-node" data-stage="2" tabindex="0">
+                <rect x="164" y="38" width="122" height="74" rx="2" />
+                <text x="174" y="58" font-size="10" font-weight="700">02 // BOOT</text>
+                <text x="174" y="76" font-size="11" font-weight="700">Headless SSH</text>
+                <text x="174" y="94" font-size="9.5">hostname -I</text>
+              </g>
+
+              <g class="sch-node" data-stage="3" tabindex="0">
+                <rect x="312" y="38" width="122" height="74" rx="2" />
+                <text x="322" y="58" font-size="10" font-weight="700">03 // ENGINE</text>
+                <text x="322" y="76" font-size="11" font-weight="700">OMV 8 Script</text>
+                <text x="322" y="94" font-size="9.5">./install -n</text>
+              </g>
+
+              <g class="sch-node" data-stage="4" tabindex="0">
+                <rect x="460" y="38" width="122" height="74" rx="2" />
+                <text x="470" y="58" font-size="10" font-weight="700">04 // WEB UI</text>
+                <text x="470" y="76" font-size="11" font-weight="700">Workbench</text>
+                <text x="470" y="94" font-size="9.5">Admin Auth</text>
+              </g>
+
+              <g class="sch-node" data-stage="5" tabindex="0">
+                <rect x="608" y="38" width="128" height="74" rx="2" />
+                <text x="618" y="58" font-size="10" font-weight="700">05 // DISK</text>
+                <text x="618" y="76" font-size="11" font-weight="700">USB Mount</text>
+                <text x="618" y="94" font-size="9.5">/dev/sdX1</text>
+              </g>
+
+              <!-- ROW 2 NODES (Right to Left: 06 -> 10) -->
+              <g class="sch-node" data-stage="6" tabindex="0">
+                <rect x="608" y="252" width="128" height="74" rx="2" />
+                <text x="618" y="272" font-size="10" font-weight="700">06 // USER</text>
+                <text x="618" y="290" font-size="11" font-weight="700">NAS Account</text>
+                <text x="618" y="308" font-size="9.5">Samba Sync</text>
+              </g>
+
+              <g class="sch-node" data-stage="7" tabindex="0">
+                <rect x="460" y="252" width="122" height="74" rx="2" />
+                <text x="470" y="272" font-size="10" font-weight="700">07 // FOLDER</text>
+                <text x="470" y="290" font-size="11" font-weight="700">Shared Dir</text>
+                <text x="470" y="308" font-size="9.5">R/W Perms</text>
+              </g>
+
+              <g class="sch-node" data-stage="8" tabindex="0">
+                <rect x="312" y="252" width="122" height="74" rx="2" />
+                <text x="322" y="272" font-size="10" font-weight="700">08 // SMB</text>
+                <text x="322" y="290" font-size="11" font-weight="700">SMB / CIFS</text>
+                <text x="322" y="308" font-size="9.5">Publish Share</text>
+              </g>
+
+              <g class="sch-node" data-stage="9" tabindex="0">
+                <rect x="164" y="252" width="122" height="74" rx="2" />
+                <text x="174" y="272" font-size="10" font-weight="700">09 // CLIENT</text>
+                <text x="174" y="290" font-size="11" font-weight="700">LAN Mount</text>
+                <text x="174" y="308" font-size="9.5">\\pi-nas.local</text>
+              </g>
+
+              <g class="sch-node" data-stage="10" tabindex="0">
+                <rect x="16" y="252" width="122" height="74" rx="2" />
+                <text x="26" y="272" font-size="10" font-weight="700">10 // OPS</text>
+                <text x="26" y="290" font-size="11" font-weight="700">Static &amp; Halt</text>
+                <text x="26" y="308" font-size="9.5">Safe Shutdown</text>
+              </g>
+            </svg>
+          </div>
+
+          <!-- Technical Inspector Card -->
+          <aside class="inspector-panel" aria-live="polite">
+            <div>
+              <div class="inspector-meta" id="ins-meta">STAGE 01 // OS PROVISIONING</div>
+              <h3 id="ins-title">Flash OS with Raspberry Pi Imager</h3>
+
+              <div class="inspector-field">
+                <div class="inspector-field-label">STAGE OBJECTIVE</div>
+                <p id="ins-obj">Write 64-bit Raspberry Pi OS Lite to a 16 GB+ microSD card with hostname, SSH, and Wi-Fi pre-configured for headless boot.</p>
+              </div>
+
+              <div class="inspector-field">
+                <div class="inspector-field-label">KEY COMMAND / MENU</div>
+                <p class="mono" style="font-size:0.8rem;" id="ins-cmd">Raspberry Pi Imager &rarr; OS Customisation &rarr; Enable SSH</p>
+              </div>
+
+              <div class="inspector-field">
+                <div class="inspector-field-label">CRITICAL GOTCHA</div>
+                <p id="ins-gotcha">Must select 64-bit Lite (no desktop). OpenMediaVault 8 does not support 32-bit OS builds or desktop environments.</p>
+              </div>
+            </div>
+
+            <div>
+              <a href="#step-01" class="btn btn-signal" id="ins-jump-btn">JUMP TO STEP 01 &rarr;</a>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         SECTION 05 — 10-STEP INTERACTIVE SETUP MANUAL
+         ====================================================================== -->
+    <section id="sec-05" class="section-block">
+      <div class="section-header">
+        <div class="section-num">05</div>
+        <div class="section-title-wrap">
+          <h2>10-Step Field Manual</h2>
+          <span class="section-kicker">Universal Procedure // Any 64-Bit Pi &amp; Any USB Storage</span>
+        </div>
+      </div>
+
+      <div class="manual-toolbar">
+        <div class="mono" style="font-size:0.78rem;">
+          PLACEHOLDERS: <code class="inline-code">&lt;username&gt;</code> <code class="inline-code">pi-nas.local</code> <code class="inline-code">&lt;PI_IP_ADDRESS&gt;</code> <code class="inline-code">&lt;share_name&gt;</code> <code class="inline-code">/dev/sdX1</code>
+        </div>
+        <button type="button" class="btn" id="reset-progress-btn">[&times;] RESET PROGRESS</button>
+      </div>
+
+      <!-- STEP 01 -->
+      <article class="step-row" id="step-01" data-step="1">
+        <div class="step-rail">
+          <div>
+            <div class="step-index">STEP 01</div>
+            <div class="step-time">EST // 05 MIN</div>
+          </div>
+          <label class="step-check-label">
+            <input type="checkbox" class="step-checkbox" data-step="1" />
+            <span>MARK DONE</span>
+          </label>
+        </div>
+        <div class="step-body">
+          <h3>Flash OS with Raspberry Pi Imager</h3>
+          <p>Prepare your 16 GB+ microSD card on a PC or Mac so the Raspberry Pi boots headless without needing a monitor or keyboard.</p>
+          <ol class="step-list">
+            <li>Open <strong>Raspberry Pi Imager</strong> and insert your microSD card.</li>
+            <li>Click <strong>Choose Device</strong> and select your exact Raspberry Pi model.</li>
+            <li>Click <strong>Choose OS</strong> &rarr; <strong>Raspberry Pi OS (other)</strong> &rarr; <strong>Raspberry Pi OS Lite (64-bit)</strong>.</li>
+            <li>Click <strong>Choose Storage</strong> and pick your microSD card, then click <strong>Next</strong> &rarr; <strong>Edit Settings</strong> (OS Customisation):
+              <ul class="step-list">
+                <li><strong>Hostname:</strong> <code class="inline-code">pi-nas</code></li>
+                <li><strong>Username &amp; Password:</strong> Set your <code class="inline-code">&lt;username&gt;</code> and a strong password.</li>
+                <li><strong>Wireless LAN (if Wi-Fi only):</strong> Enter your Wi-Fi SSID, password, and country code.</li>
+                <li><strong>Services tab:</strong> Check <strong>Enable SSH</strong> and select <strong>Use password authentication</strong>.</li>
+              </ul>
+            </li>
+            <li>Save settings and confirm <strong>Yes</strong> to write the image.</li>
+          </ol>
+          <div class="verify-box">
+            <span class="verify-label">VERIFY //</span> Raspberry Pi Imager reports <strong>Write Successful</strong> and safely ejects the microSD card.
+          </div>
+        </div>
+      </article>
+
+      <!-- STEP 02 -->
+      <article class="step-row" id="step-02" data-step="2">
+        <div class="step-rail">
+          <div>
+            <div class="step-index">STEP 02</div>
+            <div class="step-time">EST // 05 MIN</div>
+          </div>
+          <label class="step-check-label">
+            <input type="checkbox" class="step-checkbox" data-step="2" />
+            <span>MARK DONE</span>
+          </label>
+        </div>
+        <div class="step-body">
+          <h3>First Boot &amp; Find the Pi via SSH</h3>
+          <p>Insert the microSD card into the Raspberry Pi, connect Ethernet (optional) and power, and wait <strong>2–3 minutes</strong> for initial boot and Wi-Fi association.</p>
+          <p>Open Windows PowerShell or macOS/Linux Terminal and connect:</p>
+          <div class="terminal">
+            <div class="terminal-bar">
+              <span>SHELL // SSH LOGIN</span>
+              <button type="button" class="copy-btn" data-copy="ssh <username>@pi-nas.local">[ COPY ]</button>
+            </div>
+            <pre><span class="prompt">$ </span>ssh &lt;username&gt;@pi-nas.local</pre>
+          </div>
+          <p>Type <code class="inline-code">yes</code> to accept the host fingerprint, enter your password, then record the Pi's IPv4 address:</p>
+          <div class="terminal">
+            <div class="terminal-bar">
+              <span>SHELL // FETCH IPV4</span>
+              <button type="button" class="copy-btn" data-copy="hostname -I">[ COPY ]</button>
+            </div>
+            <pre><span class="prompt">$ </span>hostname -I</pre>
+          </div>
+          <div class="verify-box">
+            <span class="verify-label">VERIFY //</span> The red <strong>PWR</strong> LED is solid, the green <strong>ACT</strong> LED settles after flickering, and <code class="inline-code">hostname -I</code> prints your local <code class="inline-code">&lt;PI_IP_ADDRESS&gt;</code>.
+          </div>
+        </div>
+      </article>
+
+      <!-- STEP 03 -->
+      <article class="step-row" id="step-03" data-step="3">
+        <div class="step-rail">
+          <div>
+            <div class="step-index">STEP 03</div>
+            <div class="step-time">EST // 15–30 MIN</div>
+          </div>
+          <label class="step-check-label">
+            <input type="checkbox" class="step-checkbox" data-step="3" />
+            <span>MARK DONE</span>
+          </label>
+        </div>
+        <div class="step-body">
+          <h3>Update Packages &amp; Install OpenMediaVault 8</h3>
+          <p>Bring all system packages up to date before running the OpenMediaVault installer:</p>
+          <div class="terminal">
+            <div class="terminal-bar">
+              <span>SHELL // OS UPDATE</span>
+              <button type="button" class="copy-btn" data-copy="sudo apt-get update && sudo apt-get upgrade -y">[ COPY ]</button>
+            </div>
+            <pre><span class="prompt">$ </span>sudo apt-get update &amp;&amp; sudo apt-get upgrade -y</pre>
+          </div>
+          <p>Download and execute the official OpenMediaVault 8 install script. Passing the <code class="inline-code">-n</code> flag skips network reconfiguration so your working Wi-Fi configuration is preserved. The script also installs <code class="inline-code">omv-writecache</code> to buffer log writes in RAM and protect microSD card longevity.</p>
+          <div class="terminal">
+            <div class="terminal-bar">
+              <span>SHELL // OMV 8 INSTALLER (WI-FI SAFE)</span>
+              <button type="button" class="copy-btn" data-copy="wget https://github.com/OpenMediaVault-Plugin-Developers/installScript/raw/master/install
+chmod +x install
+sudo ./install -n">[ COPY ]</button>
+            </div>
+            <pre><span class="prompt">$ </span>wget https://github.com/OpenMediaVault-Plugin-Developers/installScript/raw/master/install
+<span class="prompt">$ </span>chmod +x install
+<span class="prompt">$ </span>sudo ./install -n</pre>
+          </div>
+          <p>When the installer completes (<code class="inline-code">rc=0</code>) and returns to the shell prompt, reboot cleanly:</p>
+          <div class="terminal">
+            <div class="terminal-bar">
+              <span>SHELL // REBOOT</span>
+              <button type="button" class="copy-btn" data-copy="sudo reboot">[ COPY ]</button>
+            </div>
+            <pre><span class="prompt">$ </span>sudo reboot</pre>
+          </div>
+          <div class="verify-box">
+            <span class="verify-label">VERIFY //</span> The script ends with <code class="inline-code">rc=0</code> and your SSH terminal disconnects as the Raspberry Pi restarts.
+          </div>
+        </div>
+      </article>
+
+      <!-- STEP 04 -->
+      <article class="step-row" id="step-04" data-step="4">
+        <div class="step-rail">
+          <div>
+            <div class="step-index">STEP 04</div>
+            <div class="step-time">EST // 03 MIN</div>
+          </div>
+          <label class="step-check-label">
+            <input type="checkbox" class="step-checkbox" data-step="4" />
+            <span>MARK DONE</span>
+          </label>
+        </div>
+        <div class="step-body">
+          <h3>First Login &amp; Security Hardening</h3>
+          <ol class="step-list">
+            <li>Wait <strong>2–3 minutes</strong> after reboot. Open your browser, focus the top address bar (<code class="inline-code">Ctrl + L</code>), and type the full URL with <code class="inline-code">http://</code> and a trailing slash so the browser does not redirect to a web search:
+              <code class="inline-code">http://&lt;PI_IP_ADDRESS&gt;/</code> or <code class="inline-code">http://pi-nas.local/</code>.
+            </li>
+            <li>Log in with default credentials: username <code class="inline-code">admin</code> and password <code class="inline-code">openmediavault</code>.</li>
+            <li>Click the <strong>User icon</strong> (top-right) &rarr; <strong>Change Password</strong> and set a strong private password immediately.</li>
+            <li><strong>The Yellow Banner Rule:</strong> Whenever you save changes in OMV, a yellow <strong>Pending configuration changes</strong> banner appears at the top. Click its downward triangle to verify <code class="inline-code">network</code> is not being overwritten on Wi-Fi setups, then click the <strong>checkmark (Apply)</strong> and confirm <strong>Yes</strong>.</li>
+          </ol>
+          <div class="verify-box">
+            <span class="verify-label">VERIFY //</span> The OpenMediaVault 8 workbench loads cleanly with your new admin password and no unapplied yellow banner.
+          </div>
+        </div>
+      </article>
+
+      <!-- STEP 05 -->
+      <article class="step-row" id="step-05" data-step="5">
+        <div class="step-rail">
+          <div>
+            <div class="step-index">STEP 05</div>
+            <div class="step-time">EST // 04 MIN</div>
+          </div>
+          <label class="step-check-label">
+            <input type="checkbox" class="step-checkbox" data-step="5" />
+            <span>MARK DONE</span>
+          </label>
+        </div>
+        <div class="step-body">
+          <h3>Connect &amp; Mount Any Storage Device</h3>
+          <p>Plug your USB flash drive, external SSD, or external HDD into the Pi. Open <strong>Storage &rarr; Disks</strong> and click the <strong>magnifying glass (Scan)</strong> icon if the drive does not appear immediately. Confirm your USB drive appears as <code class="inline-code">/dev/sdX</code>.</p>
+
+          <div class="hazard-box">
+            <div class="hazard-title">[!] CRITICAL HARDWARE &amp; DATA CAUTION</div>
+            <p style="margin-bottom:0; font-size:0.88rem;">
+              <strong>1. Never wipe <code class="inline-code">/dev/mmcblk0</code></strong>—that is your OS microSD card.
+              <strong>2. Power Draw:</strong> Mechanical spinning HDDs should use a wall-powered enclosure or powered USB hub to prevent Pi brownouts.
+              <strong>3. NTFS Drives:</strong> Always use <em>Safely Remove Hardware</em> in Windows before unplugging an NTFS drive to avoid Fast Startup read-only locks.
+            </p>
+          </div>
+
+          <div class="seg-tabs" role="tablist">
+            <button type="button" class="seg-tab-btn active" data-tab-group="disk" data-tab="fresh">TAB A // FRESH DRIVE (WIPE &amp; EXT4)</button>
+            <button type="button" class="seg-tab-btn" data-tab-group="disk" data-tab="existing">TAB B // EXISTING DRIVE (KEEP DATA)</button>
+          </div>
+          <div class="seg-tab-panel" data-tab-panel="disk" data-panel="fresh">
+            <p><strong>Recommended for dedicated NAS drives (erases all data on <code class="inline-code">/dev/sdX</code>):</strong></p>
+            <ol class="step-list">
+              <li>In <strong>Storage &rarr; Disks</strong>, select <code class="inline-code">/dev/sdX</code> &rarr; click the <strong>eraser (Wipe)</strong> icon &rarr; <strong>Quick</strong>.</li>
+              <li>Open <strong>Storage &rarr; File Systems</strong> &rarr; click <strong>+</strong> &rarr; <strong>Create and mount a file system</strong>.</li>
+              <li>Select <strong>EXT4</strong> and <code class="inline-code">/dev/sdX</code>, click <strong>Save</strong>, and apply the yellow banner.</li>
+            </ol>
+          </div>
+          <div class="seg-tab-panel hidden" data-tab-panel="disk" data-panel="existing">
+            <p><strong>Preserves existing files on NTFS, exFAT, or EXT4 drives:</strong></p>
+            <ol class="step-list">
+              <li><strong>Skip wiping completely.</strong> Open <strong>Storage &rarr; File Systems</strong>.</li>
+              <li>Click the <strong>Play (&rtrif;)</strong> icon (<strong>Mount an existing file system</strong>).</li>
+              <li>Select your drive's partition (e.g., <code class="inline-code">/dev/sdX1</code>), click <strong>Save</strong>, and apply the yellow banner.</li>
+            </ol>
+          </div>
+
+          <div class="verify-box">
+            <span class="verify-label">VERIFY //</span> Under <strong>Storage &rarr; File Systems</strong>, <code class="inline-code">/dev/sdX1</code> shows its capacity, a checkmark under <strong>Mounted</strong>, and status <strong>Available / Online</strong>.
+          </div>
+        </div>
+      </article>
+
+      <!-- STEP 06 -->
+      <article class="step-row" id="step-06" data-step="6">
+        <div class="step-rail">
+          <div>
+            <div class="step-index">STEP 06</div>
+            <div class="step-time">EST // 02 MIN</div>
+          </div>
+          <label class="step-check-label">
+            <input type="checkbox" class="step-checkbox" data-step="6" />
+            <span>MARK DONE</span>
+          </label>
+        </div>
+        <div class="step-body">
+          <h3>Create Dedicated NAS User (Samba Sync)</h3>
+          <p>The web <code class="inline-code">admin</code> account cannot log into SMB network shares. Additionally, any Linux user pre-imported from Raspberry Pi OS will be rejected by Windows until its password is saved inside OpenMediaVault to sync with Samba.</p>
+          <ol class="step-list">
+            <li>Open <strong>Users &rarr; Users</strong> &rarr; click <strong>+</strong> (<strong>Create</strong>).</li>
+            <li>Enter a dedicated NAS username (e.g., <code class="inline-code">&lt;username&gt;</code>) and password, click <strong>Save</strong>, and apply the yellow banner.</li>
+            <li><em>Optional:</em> If reusing your existing Pi OS user, select it, click the <strong>pencil (Edit)</strong> icon, re-type the password in both fields, click <strong>Save</strong>, and apply.</li>
+          </ol>
+          <div class="verify-box">
+            <span class="verify-label">VERIFY //</span> Your NAS user appears in <strong>Users &rarr; Users</strong> with no pending yellow banner remaining.
+          </div>
+        </div>
+      </article>
+
+      <!-- STEP 07 -->
+      <article class="step-row" id="step-07" data-step="7">
+        <div class="step-rail">
+          <div>
+            <div class="step-index">STEP 07</div>
+            <div class="step-time">EST // 02 MIN</div>
+          </div>
+          <label class="step-check-label">
+            <input type="checkbox" class="step-checkbox" data-step="7" />
+            <span>MARK DONE</span>
+          </label>
+        </div>
+        <div class="step-body">
+          <h3>Create Shared Folder &amp; Assign Permissions</h3>
+          <ol class="step-list">
+            <li>Open <strong>Storage &rarr; Shared Folders</strong> &rarr; click <strong>+</strong> (<strong>Create</strong>).</li>
+            <li>Name the share (e.g., <code class="inline-code">&lt;share_name&gt;</code>) and choose your mounted <code class="inline-code">/dev/sdX1</code> under <strong>File system</strong>.</li>
+            <li>Set <strong>Relative path</strong> to <code class="inline-code">/</code> to expose the entire drive, or <code class="inline-code">&lt;share_name&gt;/</code> for a dedicated subfolder. Click <strong>Save</strong> and apply.</li>
+            <li>Highlight the new folder row, click the <strong>folder-with-a-key (Permissions)</strong> icon (<em>not</em> Access Control List), check <strong>Read/Write</strong> next to your NAS user, click <strong>Save</strong>, and apply.</li>
+          </ol>
+          <div class="verify-box">
+            <span class="verify-label">VERIFY //</span> Reopening the Permissions dialog confirms <strong>Read/Write</strong> is checked for your NAS user.
+          </div>
+        </div>
+      </article>
+
+      <!-- STEP 08 -->
+      <article class="step-row" id="step-08" data-step="8">
+        <div class="step-rail">
+          <div>
+            <div class="step-index">STEP 08</div>
+            <div class="step-time">EST // 02 MIN</div>
+          </div>
+          <label class="step-check-label">
+            <input type="checkbox" class="step-checkbox" data-step="8" />
+            <span>MARK DONE</span>
+          </label>
+        </div>
+        <div class="step-body">
+          <h3>Enable SMB/CIFS &amp; Publish Share</h3>
+          <ol class="step-list">
+            <li>Open <strong>Services &rarr; SMB/CIFS &rarr; Settings</strong>, check <strong>Enabled</strong>, click <strong>Save</strong>, and apply the yellow banner.</li>
+            <li>Open <strong>Services &rarr; SMB/CIFS &rarr; Shares</strong> &rarr; click <strong>+</strong> (<strong>Create</strong>).</li>
+            <li>Ensure <strong>Enabled</strong> is checked, select <code class="inline-code">&lt;share_name&gt;</code> under <strong>Shared folder</strong>, leave <strong>Public</strong> set to <strong>No</strong>, click <strong>Save</strong>, and apply.</li>
+          </ol>
+          <div class="verify-box">
+            <span class="verify-label">VERIFY //</span> Returning to <strong>Storage &rarr; Shared Folders</strong> displays a checkmark in the <strong>Referenced</strong> column for <code class="inline-code">&lt;share_name&gt;</code>.
+          </div>
+        </div>
+      </article>
+
+      <!-- STEP 09 -->
+      <article class="step-row" id="step-09" data-step="9">
+        <div class="step-rail">
+          <div>
+            <div class="step-index">STEP 09</div>
+            <div class="step-time">EST // 02 MIN</div>
+          </div>
+          <label class="step-check-label">
+            <input type="checkbox" class="step-checkbox" data-step="9" />
+            <span>MARK DONE</span>
+          </label>
+        </div>
+        <div class="step-body">
+          <h3>Connect Client Devices &amp; Transfer Files</h3>
+          <p>Select your client operating system below to mount your NAS share over the local network:</p>
+
+          <div class="seg-tabs" role="tablist">
+            <button type="button" class="seg-tab-btn active" data-tab-group="os" data-tab="win">WINDOWS 11/10</button>
+            <button type="button" class="seg-tab-btn" data-tab-group="os" data-tab="mac">MACOS</button>
+            <button type="button" class="seg-tab-btn" data-tab-group="os" data-tab="linux">LINUX</button>
+            <button type="button" class="seg-tab-btn" data-tab-group="os" data-tab="mobile">ANDROID / IOS</button>
+          </div>
+
+          <div class="seg-tab-panel" data-tab-panel="os" data-panel="win">
+            <p>Open <strong>File Explorer</strong>, press <code class="inline-code">Ctrl + L</code>, type the path with <strong>two leading backslashes</strong>, and press <strong>Enter</strong>:</p>
+            <div class="terminal">
+              <div class="terminal-bar">
+                <span>WINDOWS // FILE EXPLORER PATH</span>
+                <button type="button" class="copy-btn" data-copy="\\pi-nas.local">[ COPY ]</button>
+              </div>
+              <pre>\\pi-nas.local</pre>
+            </div>
+            <p style="font-size:0.88rem; margin-bottom:0;">
+              Or use <code class="inline-code">\\&lt;PI_IP_ADDRESS&gt;</code>. To pin it permanently as a drive letter, open <strong>This PC &rarr; &hellip; &rarr; Map network drive</strong> and enter <code class="inline-code">\\pi-nas.local\&lt;share_name&gt;</code>. If Windows rejects your password, prefix the username as <code class="inline-code">pi-nas\&lt;username&gt;</code>.
+            </p>
+          </div>
+
+          <div class="seg-tab-panel hidden" data-tab-panel="os" data-panel="mac">
+            <p>Open <strong>Finder</strong>, press <code class="inline-code">Cmd + K</code> (Connect to Server), and enter:</p>
+            <div class="terminal">
+              <div class="terminal-bar">
+                <span>MACOS // FINDER SERVER URL</span>
+                <button type="button" class="copy-btn" data-copy="smb://pi-nas.local">[ COPY ]</button>
+              </div>
+              <pre>smb://pi-nas.local</pre>
+            </div>
+            <p style="font-size:0.88rem; margin-bottom:0;">Choose <strong>Registered User</strong> and enter your OMV NAS username and password.</p>
+          </div>
+
+          <div class="seg-tab-panel hidden" data-tab-panel="os" data-panel="linux">
+            <p>Open your file manager, select <strong>Other Locations / Connect to Server</strong>, and enter:</p>
+            <div class="terminal">
+              <div class="terminal-bar">
+                <span>LINUX // SMB URI</span>
+                <button type="button" class="copy-btn" data-copy="smb://pi-nas.local/<share_name>">[ COPY ]</button>
+              </div>
+              <pre>smb://pi-nas.local/&lt;share_name&gt;</pre>
+            </div>
+          </div>
+
+          <div class="seg-tab-panel hidden" data-tab-panel="os" data-panel="mobile">
+            <ul class="step-list" style="margin-bottom:0;">
+              <li><strong>iOS / iPadOS:</strong> Open the built-in <strong>Files</strong> app &rarr; tap <strong>&hellip;</strong> &rarr; <strong>Connect to Server</strong> &rarr; enter <code class="inline-code">smb://&lt;PI_IP_ADDRESS&gt;</code>.</li>
+              <li><strong>Android:</strong> Use an SMB file manager (Material Files, Solid Explorer, or CX File Explorer) &rarr; add an <strong>SMB / LAN</strong> share pointing to <code class="inline-code">&lt;PI_IP_ADDRESS&gt;</code>.</li>
+            </ul>
+          </div>
+
+          <div class="verify-box">
+            <span class="verify-label">VERIFY //</span> You can paste a small test file into <code class="inline-code">&lt;share_name&gt;</code>, reopen it from the network folder, and delete it without permission errors.
+          </div>
+        </div>
+      </article>
+
+      <!-- STEP 10 -->
+      <article class="step-row" id="step-10" data-step="10">
+        <div class="step-rail">
+          <div>
+            <div class="step-index">STEP 10</div>
+            <div class="step-time">EST // 03 MIN</div>
+          </div>
+          <label class="step-check-label">
+            <input type="checkbox" class="step-checkbox" data-step="10" />
+            <span>MARK DONE</span>
+          </label>
+        </div>
+        <div class="step-body">
+          <h3>Static IP &amp; Safe Power-Off Protocol</h3>
+          <ol class="step-list">
+            <li><strong>Lock the IP via Router DHCP Reservation:</strong> When running on Wi-Fi, leave <strong>Network &rarr; Interfaces</strong> inside OMV untouched. Instead, log into your home router (<code class="inline-code">http://&lt;ROUTER_IP&gt;</code>) and bind your Pi's MAC address to <code class="inline-code">&lt;PI_IP_ADDRESS&gt;</code> under DHCP Reservations.</li>
+            <li><strong>Safe Shutdown Procedure:</strong> Click the <strong>Power icon</strong> (top-right of OMV) &rarr; <strong>Shutdown</strong> &rarr; <strong>Yes</strong>. Wait <strong>30–60 seconds</strong> until the green <strong>ACT</strong> LED stays completely off (the red PWR LED stays lit), then disconnect power.</li>
+          </ol>
+
+          <div class="hazard-box">
+            <div class="hazard-title">[!] NEVER UNPLUG POWER WHILE RUNNING</div>
+            <p style="margin-bottom:0; font-size:0.88rem;">
+              Because <code class="inline-code">omv-writecache</code> buffers system writes in RAM before flushing to disk, pulling the power cable without shutting down drops unsaved data and risks corrupting your microSD card.
+            </p>
+          </div>
+
+          <div class="verify-box">
+            <span class="verify-label">VERIFY //</span> After powering back on, the Pi automatically rejoins your LAN, remounts <code class="inline-code">/dev/sdX1</code>, and brings SMB shares online within 1–2 minutes.
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- ======================================================================
+         SECTION 06 — TROUBLESHOOTING & FIELD FAQ ACCORDION
+         ====================================================================== -->
+    <section id="sec-06" class="section-block">
+      <div class="section-header">
+        <div class="section-num">06</div>
+        <div class="section-title-wrap">
+          <h2>Troubleshooting &amp; Field FAQ</h2>
+          <span class="section-kicker">Diagnostic Reference</span>
+        </div>
+      </div>
+
+      <div class="pad">
+        <div class="faq-list" id="faq-list">
+          <div class="faq-item">
+            <button type="button" class="faq-trigger" aria-expanded="false">
+              <span>Browser opens an ad page or web search instead of the OpenMediaVault dashboard</span>
+              <span class="faq-indicator">[ + ]</span>
+            </button>
+            <div class="faq-answer">
+              Press <code class="inline-code">Ctrl + L</code> to focus the top URL address bar (not the center search box) and type the full protocol and trailing slash: <code class="inline-code">http://&lt;PI_IP_ADDRESS&gt;/</code> or <code class="inline-code">http://pi-nas.local/</code>.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-trigger" aria-expanded="false">
+              <span>Windows File Explorer says "Windows can't find '\pi-nas.local'"</span>
+              <span class="faq-indicator">[ + ]</span>
+            </button>
+            <div class="faq-answer">
+              Windows network paths require <strong>two</strong> leading backslashes (<code class="inline-code">\\pi-nas.local</code>, not <code class="inline-code">\pi-nas.local</code>), and you must press <strong>Enter</strong> on your keyboard. If the address bar stalls, use <strong>This PC &rarr; &hellip; &rarr; Map network drive</strong> with <code class="inline-code">\\pi-nas.local\&lt;share_name&gt;</code>.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-trigger" aria-expanded="false">
+              <span>Windows rejects my NAS username or password</span>
+              <span class="faq-indicator">[ + ]</span>
+            </button>
+            <div class="faq-answer">
+              Never use the web <code class="inline-code">admin</code> login for SMB. Use the regular user created under <strong>Users &rarr; Users</strong> (if reusing your Pi OS user, edit and re-save its password in OMV to sync Samba). Also prefix the username as <code class="inline-code">pi-nas\&lt;username&gt;</code> so Windows does not validate it against your local Microsoft account.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-trigger" aria-expanded="false">
+              <span>NTFS USB drive mounts Read-Only and blocks pasting new files</span>
+              <span class="faq-indicator">[ + ]</span>
+            </button>
+            <div class="faq-answer">
+              Windows Fast Startup or an unsafe unplug leaves a dirty flag on NTFS volumes, causing Linux to mount them read-only to prevent corruption. Shut down the Pi cleanly via OMV, plug the drive into a Windows PC, click <strong>Safely Remove Hardware and Eject Media</strong>, and reconnect it to the Pi.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-trigger" aria-expanded="false">
+              <span>The Raspberry Pi IP address changes after a reboot</span>
+              <span class="faq-indicator">[ + ]</span>
+            </button>
+            <div class="faq-answer">
+              Fetch the current IP via SSH by running <code class="inline-code">ssh &lt;username&gt;@pi-nas.local "hostname -I"</code>. To prevent future changes, log into your router (<code class="inline-code">http://&lt;ROUTER_IP&gt;</code>) and add a <strong>DHCP Reservation</strong> (static lease) for <code class="inline-code">pi-nas</code>.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-trigger" aria-expanded="false">
+              <span>External HDD randomly disconnects during large file transfers</span>
+              <span class="faq-indicator">[ + ]</span>
+            </button>
+            <div class="faq-answer">
+              Mechanical spinning hard drives draw more current than a Raspberry Pi's USB ports can reliably sustain under heavy write loads. Connect the drive through an externally <strong>powered USB hub</strong> or a wall-powered enclosure.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         TECHNICAL COLOPHON FOOTER
+         ====================================================================== -->
+    <footer class="colophon">
+      <div>
+        <div class="colophon-author">WRITTEN &amp; COMPILED BY PARAG R HEGDE</div>
+        <p class="colophon-note">
+          Hardware-agnostic, privacy-safe OpenMediaVault 8 technical manual (zero personal IPs, credentials, or drive serials). Print-ready datasheet layout: press <code class="inline-code">Ctrl + P</code> to export or print cleanly as a physical field manual.
+        </p>
+      </div>
+      <a href="#top" class="btn">[ &uarr; BACK TO TOP ]</a>
+    </footer>
+
+  </main>
+
+  <!-- ========================================================================
+       VANILLA JAVASCRIPT — ZERO EXTERNAL DEPENDENCIES
+       ======================================================================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      /* 1. THEME TOGGLE (PAPER / DARKROOM) */
+      const root = document.documentElement;
+      const themeBtn = document.getElementById('theme-toggle');
+      try {
+        const savedTheme = localStorage.getItem('pi_nas_manual_theme');
+        if (savedTheme === 'darkroom' || savedTheme === 'paper') {
+          root.setAttribute('data-theme', savedTheme);
+        }
+      } catch (e) {}
+
+      themeBtn.addEventListener('click', () => {
+        const next = root.getAttribute('data-theme') === 'darkroom' ? 'paper' : 'darkroom';
+        root.setAttribute('data-theme', next);
+        try { localStorage.setItem('pi_nas_manual_theme', next); } catch (e) {}
+      });
+
+      /* 2. MOBILE MENU TOGGLE */
+      const mobileBtn = document.getElementById('mobile-menu-btn');
+      const mobileNav = document.getElementById('mobile-nav');
+      mobileBtn.addEventListener('click', () => {
+        mobileNav.classList.toggle('open');
+      });
+      mobileNav.querySelectorAll('a').forEach(a => {
+        a.addEventListener('click', () => mobileNav.classList.remove('open'));
+      });
+
+      /* 3. INTERACTIVE COST ESTIMATOR */
+      const capPresets = {
+        2:  { cloudMo: 10, diyDefault: 140 },
+        5:  { cloudMo: 25, diyDefault: 190 },
+        10: { cloudMo: 50, diyDefault: 290 }
+      };
+      let currentCap = 2;
+      const yearsSlider = document.getElementById('years-slider');
+      const yearsDisplay = document.getElementById('years-display');
+      const diyInput = document.getElementById('diy-cost-input');
+      const cloudRateLabel = document.getElementById('calc-cloud-rate');
+      const outCloud = document.getElementById('out-cloud');
+      const outDiy = document.getElementById('out-diy');
+      const outSavings = document.getElementById('out-savings');
+      const outBreakeven = document.getElementById('out-breakeven');
+      const barCloud = document.getElementById('bar-cloud');
+      const barDiy = document.getElementById('bar-diy');
+      const barCloudLabel = document.getElementById('bar-cloud-label');
+      const barDiyLabel = document.getElementById('bar-diy-label');
+
+      function updateCalc() {
+        const years = parseInt(yearsSlider.value, 10) || 1;
+        const cloudMo = capPresets[currentCap].cloudMo;
+        const diyHw = Math.max(0, parseFloat(diyInput.value) || 0);
+        const pwrPerYear = 6;
+
+        const cloudTotal = cloudMo * 12 * years;
+        const diyTotal = Math.round(diyHw + (pwrPerYear * years));
+        const savings = Math.max(0, cloudTotal - diyTotal);
+        const netMonthly = cloudMo - (pwrPerYear / 12);
+        const breakEvenMo = netMonthly > 0 ? Math.ceil(diyHw / netMonthly) : 0;
+
+        yearsDisplay.textContent = years === 1 ? '1 YEAR' : `${years} YEARS`;
+        cloudRateLabel.textContent = `CLOUD: ~$${cloudMo} / MO`;
+        outCloud.textContent = `$${cloudTotal.toLocaleString()}`;
+        outDiy.textContent = `$${diyTotal.toLocaleString()}`;
+        outSavings.textContent = `$${savings.toLocaleString()}`;
+        outBreakeven.textContent = breakEvenMo > 0 ? `MO ${breakEvenMo}` : 'N/A';
+
+        barCloudLabel.textContent = `$${cloudTotal.toLocaleString()}`;
+        barDiyLabel.textContent = `$${diyTotal.toLocaleString()}`;
+
+        const maxVal = Math.max(cloudTotal, diyTotal, 1);
+        barCloud.style.width = `${Math.round((cloudTotal / maxVal) * 100)}%`;
+        barDiy.style.width = `${Math.round((diyTotal / maxVal) * 100)}%`;
+      }
+
+      document.querySelectorAll('.cap-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentCap = parseInt(btn.dataset.cap, 10);
+          document.querySelectorAll('.cap-btn').forEach(b => b.classList.toggle('active', b === btn));
+          diyInput.value = capPresets[currentCap].diyDefault;
+          updateCalc();
+        });
+      });
+      yearsSlider.addEventListener('input', updateCalc);
+      diyInput.addEventListener('input', updateCalc);
+      updateCalc();
+
+      /* 4. INTERACTIVE SVG SCHEMATIC INSPECTOR */
+      const stageData = {
+        1: {
+          meta: 'STAGE 01 // OS PROVISIONING',
+          title: 'Flash OS with Raspberry Pi Imager',
+          obj: 'Write 64-bit Raspberry Pi OS Lite to a 16 GB+ microSD card with hostname, SSH, and Wi-Fi pre-configured for headless boot.',
+          cmd: 'Raspberry Pi Imager → OS Customisation → Enable SSH',
+          gotcha: 'Must select 64-bit Lite (no desktop). OpenMediaVault 8 does not support 32-bit OS builds or desktop environments.'
+        },
+        2: {
+          meta: 'STAGE 02 // HEADLESS BOOT',
+          title: 'First Boot & Find the Pi via SSH',
+          obj: 'Boot the Raspberry Pi on your local network, connect via SSH, and note its IPv4 address.',
+          cmd: 'ssh <username>@pi-nas.local && hostname -I',
+          gotcha: 'Wait 2–3 minutes on first boot while the Pi expands the filesystem and joins Wi-Fi.'
+        },
+        3: {
+          meta: 'STAGE 03 // CORE ENGINE',
+          title: 'Update Packages & Install OpenMediaVault 8',
+          obj: 'Upgrade Debian packages and run the official OMV 8 install script along with omv-writecache.',
+          cmd: 'sudo ./install -n && sudo reboot',
+          gotcha: 'Passing the -n flag is essential on Wi-Fi setups so the installer does not overwrite your working NetworkManager Wi-Fi config.'
+        },
+        4: {
+          meta: 'STAGE 04 // WEB WORKBENCH',
+          title: 'First Login & Security Hardening',
+          obj: 'Access the OMV 8 web dashboard, change the default admin password, and apply initial pending configuration changes.',
+          cmd: 'http://<PI_IP_ADDRESS>/ (default: admin / openmediavault)',
+          gotcha: 'Always include http:// and a trailing slash in the URL bar so your browser does not redirect to a search engine or ad site.'
+        },
+        5: {
+          meta: 'STAGE 05 // USB STORAGE',
+          title: 'Connect & Mount Any Storage Device',
+          obj: 'Detect your USB flash drive, SSD, or HDD (/dev/sdX) and either wipe/format EXT4 or mount an existing NTFS/exFAT/EXT4 partition.',
+          cmd: 'Storage → Disks → File Systems → Mount / Create',
+          gotcha: 'Never wipe /dev/mmcblk0 (the OS microSD card). Use a powered USB hub for mechanical spinning hard drives.'
+        },
+        6: {
+          meta: 'STAGE 06 // AUTHENTICATION',
+          title: 'Create Dedicated NAS User (Samba Sync)',
+          obj: 'Create a standard OMV user account so client devices can authenticate over SMB/CIFS.',
+          cmd: 'Users → Users → + Create',
+          gotcha: 'The web admin account cannot access SMB shares, and imported Linux users must have their password re-saved in OMV to sync with Samba.'
+        },
+        7: {
+          meta: 'STAGE 07 // DIRECTORY & ACCESS',
+          title: 'Create Shared Folder & Assign Permissions',
+          obj: 'Define a shared directory on /dev/sdX1 and assign Read/Write permissions to your NAS user.',
+          cmd: 'Storage → Shared Folders → + Create → Permissions (Key Icon)',
+          gotcha: 'Use the standard Permissions icon (folder-with-key), not Access Control List (ACL), for clean SMB access.'
+        },
+        8: {
+          meta: 'STAGE 08 // FILE SHARING SERVICE',
+          title: 'Enable SMB/CIFS & Publish Share',
+          obj: 'Activate the Samba service and expose your shared folder privately to your local network.',
+          cmd: 'Services → SMB/CIFS → Settings (Enable) → Shares (+ Create)',
+          gotcha: 'Always click the checkmark on the yellow Pending Configuration Changes banner after saving, or the share will not go live.'
+        },
+        9: {
+          meta: 'STAGE 09 // CLIENT MOUNT',
+          title: 'Connect Client Devices & Transfer Files',
+          obj: 'Mount the NAS share in Windows File Explorer, macOS Finder, Linux, or iOS/Android.',
+          cmd: '\\\\pi-nas.local (Windows)  |  smb://pi-nas.local (macOS/Linux)',
+          gotcha: 'Windows requires TWO leading backslashes (\\\\pi-nas.local) and pressing Enter. Prefix login as pi-nas\\<username> if rejected.'
+        },
+        10: {
+          meta: 'STAGE 10 // DAILY OPERATIONS',
+          title: 'Static IP & Safe Power-Off Protocol',
+          obj: 'Lock your Pi IP via router DHCP reservation and shut down cleanly before disconnecting power.',
+          cmd: 'OMV Top-Right Power → Shutdown (Wait for green ACT LED off)',
+          gotcha: 'Never unplug the Pi while running—omv-writecache holds writes in RAM and pulling power risks microSD corruption.'
+        }
+      };
+
+      const insMeta = document.getElementById('ins-meta');
+      const insTitle = document.getElementById('ins-title');
+      const insObj = document.getElementById('ins-obj');
+      const insCmd = document.getElementById('ins-cmd');
+      const insGotcha = document.getElementById('ins-gotcha');
+      const insJumpBtn = document.getElementById('ins-jump-btn');
+      const schNodes = document.querySelectorAll('.sch-node');
+
+      function selectStage(num) {
+        const d = stageData[num];
+        if (!d) return;
+        schNodes.forEach(n => n.classList.toggle('selected', Number(n.dataset.stage) === num));
+        insMeta.textContent = d.meta;
+        insTitle.textContent = d.title;
+        insObj.textContent = d.obj;
+        insCmd.textContent = d.cmd;
+        insGotcha.textContent = d.gotcha;
+        const padded = String(num).padStart(2, '0');
+        insJumpBtn.setAttribute('href', `#step-${padded}`);
+        insJumpBtn.textContent = `JUMP TO STEP ${padded} →`;
+      }
+
+      schNodes.forEach(node => {
+        node.addEventListener('click', () => selectStage(Number(node.dataset.stage)));
+        node.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            selectStage(Number(node.dataset.stage));
+          }
+        });
+      });
+
+      /* 5. STEP PROGRESS CHECKBOXES (PERSISTED IN LOCALSTORAGE) */
+      const checkboxes = Array.from(document.querySelectorAll('.step-checkbox'));
+      const progressReadout = document.getElementById('top-progress-readout');
+      const progressFill = document.getElementById('top-progress-fill');
+      const resetBtn = document.getElementById('reset-progress-btn');
+
+      function syncProgress() {
+        const done = [];
+        checkboxes.forEach(cb => {
+          const row = cb.closest('.step-row');
+          if (row) row.classList.toggle('completed', cb.checked);
+          if (cb.checked) done.push(cb.dataset.step);
+        });
+        const countStr = String(done.length).padStart(2, '0');
+        progressReadout.textContent = `${countStr}/10 DONE`;
+        progressFill.style.width = `${(done.length / checkboxes.length) * 100}%`;
+        try { localStorage.setItem('pi_nas_manual_steps', JSON.stringify(done)); } catch (e) {}
+      }
+
+      try {
+        const savedSteps = JSON.parse(localStorage.getItem('pi_nas_manual_steps') || '[]');
+        checkboxes.forEach(cb => { cb.checked = savedSteps.includes(cb.dataset.step); });
+      } catch (e) {}
+      syncProgress();
+
+      checkboxes.forEach(cb => cb.addEventListener('change', syncProgress));
+      resetBtn.addEventListener('click', () => {
+        checkboxes.forEach(cb => { cb.checked = false; });
+        syncProgress();
+      });
+
+      /* 6. SEGMENTED TABS (DRIVE OPTIONS & CLIENT OS) */
+      document.querySelectorAll('.seg-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const group = btn.dataset.tabGroup;
+          const tab = btn.dataset.tab;
+          document.querySelectorAll(`.seg-tab-btn[data-tab-group="${group}"]`).forEach(b => {
+            b.classList.toggle('active', b.dataset.tab === tab);
+          });
+          document.querySelectorAll(`[data-tab-panel="${group}"]`).forEach(panel => {
+            panel.classList.toggle('hidden', panel.dataset.panel !== tab);
+          });
+        });
+      });
+
+      /* 7. COPY TO CLIPBOARD (IFRAME-SAFE execCommand) */
+      document.querySelectorAll('.copy-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const text = btn.getAttribute('data-copy') || '';
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          try {
+            document.execCommand('copy');
+            btn.textContent = '[ COPIED ]';
+            setTimeout(() => { btn.textContent = '[ COPY ]'; }, 1500);
+          } catch (e) {
+            btn.textContent = '[ ERR ]';
+          }
+          document.body.removeChild(ta);
+        });
+      });
+
+      /* 8. FAQ ACCORDION */
+      document.querySelectorAll('.faq-trigger').forEach(trigger => {
+        trigger.addEventListener('click', () => {
+          const item = trigger.closest('.faq-item');
+          const isOpen = item.classList.toggle('open');
+          trigger.setAttribute('aria-expanded', String(isOpen));
+          const ind = trigger.querySelector('.faq-indicator');
+          if (ind) ind.textContent = isOpen ? '[ − ]' : '[ + ]';
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
